@@ -1,0 +1,43 @@
+image: node:20.11.1
+
+cache:
+  paths:
+    - node_modules/
+
+variables:
+  DOWNLOAD_DIR: $CI_PROJECT_DIR/downloads  # Path to the download directory, Using 'downloads' directory under the project root
+  REPORT_FILE: Report.pdf  # Name of the downloaded file
+
+test:
+  before_script:
+    - apt-get update -q -y
+    - apt-get --yes install xvfb
+  script:
+    - mkdir -p $DOWNLOAD_DIR  # Create the downloads directory if it doesn't exist
+    # Installing Google Chrome
+    - curl -sS -L https://dl.google.com/linux/linux_signing_key.pub | apt-key add -
+    - echo "deb [arch=amd64] http://dl.google.com/linux/chrome/deb/ stable main" > /etc/apt/sources.list.d/google.list
+    - apt-get update -q -y
+    - apt-get install -y google-chrome-stable
+    # Installing chromedriver
+    - npm install chromedriver
+
+    # Installing Geckodriver
+    - npm install geckodriver
+
+    # installing all the packages
+    - npm install 
+    # Ensuring everything is installed
+    - ./node_modules/.bin/chromedriver --version
+    - ./node_modules/.bin/nightwatch --version
+    - /usr/bin/google-chrome --version
+    # Install display manager
+    - Xvfb -ac :99 -screen 0 1280x1024x16 &
+    - export DISPLAY=:99
+    # Run nightwatch tests
+    - CLIENT_ID="$CLIENT_ID" CLIENT_SECRET="$CLIENT_SECRET" npx nightwatch --env appNext tests/test_suites/ --parallel=1 
+  artifacts:
+    when: always
+    paths:
+      - ./tests_output/nightwatch-html-report/index.html
+      - $DOWNLOAD_DIR/$REPORT_FILE
